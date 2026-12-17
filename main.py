@@ -89,12 +89,12 @@ def bitset_bfs(chunk, width, start, goal, manhattan):
         step += 1
         if step > budget:
             return None
-        frontier = (
-            (frontier << 1)
-            | (frontier >> 1)
-            | (frontier << width)
-            | (frontier >> width)
-        ) & unvisited
+        # Factored expansion: spreading the frontier by width-1 first
+        # lets two shifts produce all four neighbours (left and down
+        # from one, right and up from the other), saving a whole-grid
+        # shift and or on every level.
+        spread = frontier | (frontier << (width - 1))
+        frontier = ((spread << 1) | (spread >> width)) & unvisited
         if frontier & goal_bit:
             return step
         if not frontier:
@@ -181,6 +181,11 @@ def solve(chunk):
     manhattan = abs(start_row - goal_row) + abs(start_col - goal_col)
     if manhattan == 1:
         return 1
+    if newline < 0 or cols == 1:
+        # A single row or column has exactly one possible route: it is
+        # open unless a wall sits between the endpoints.
+        lo, hi = (start, goal) if start < goal else (goal, start)
+        return -1 if b"#" in chunk[lo:hi] else manhattan
     if b"#" not in chunk:
         return manhattan
     cells = len(chunk)
